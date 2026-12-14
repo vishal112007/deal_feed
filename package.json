@@ -1,0 +1,16 @@
+{
+  "name": "game-deals-app",
+  "version": "1.0.0",
+  "description": "Game deals tracker",
+  "author": "Vishal",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "build": {
+    "appId": "com.vishal.gamedeals",
+    "productName": "Game Deals",
+    "files": ["index.html", "main.js", "package.json"],
+    "win": { "target": "nsis" }
+  }
+}

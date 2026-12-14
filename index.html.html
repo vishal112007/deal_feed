@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Deals Tracker</title>
+<style>
+  :root{
+    --bg:#eef1f6; --ink:#14213d; --muted:#5b6785; --card:#ffffff; --line:#d5dbe8;
+    --accent:#0f8b8d; --tag:#ffd23f; --danger:#c8372d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif;line-height:1.45}
+  header{background:var(--ink);color:#fff;padding:18px 24px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+  header h1{margin:0;font-size:1.4rem;letter-spacing:.2px}
+  header h1 span{background:var(--tag);color:var(--ink);padding:1px 8px;border-radius:4px;margin-left:6px}
+  nav{display:flex;gap:6px;flex-wrap:wrap}
+  nav button{background:transparent;color:#cfd7ea;border:1px solid #3a4a73;padding:8px 14px;border-radius:6px;cursor:pointer;font-size:.95rem}
+  nav button.active{background:var(--tag);color:var(--ink);border-color:var(--tag);font-weight:600}
+  nav .count{font-size:.8rem;opacity:.85;margin-left:4px}
+  main{max-width:1150px;margin:0 auto;padding:24px 16px 60px}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+  .bar input,.bar select{padding:10px 12px;border:1px solid var(--line);border-radius:6px;font-size:.95rem;background:#fff;color:var(--ink)}
+  .bar input{flex:1;min-width:200px}
+  .btn{background:var(--ink);color:#fff;border:0;padding:10px 16px;border-radius:6px;cursor:pointer;font-size:.9rem}
+  .btn.alt{background:var(--accent)}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+  .card img{width:100%;height:120px;object-fit:cover;background:#dfe5f1}
+  .body{padding:12px;display:flex;flex-direction:column;gap:8px;flex:1}
+  .title{font-weight:600;font-size:1rem}
+  .meta{font-size:.82rem;color:var(--muted)}
+  .price{display:flex;align-items:baseline;gap:8px}
+  .price b{font-size:1.3rem}
+  .price s{color:var(--muted);font-size:.9rem}
+  .off{background:var(--tag);font-weight:700;font-size:.8rem;padding:2px 6px;border-radius:4px}
+  .actions{display:flex;gap:6px;margin-top:auto;flex-wrap:wrap}
+  .actions button,.actions a{flex:1;min-width:70px;text-align:center;text-decoration:none;font-size:.82rem;padding:8px 6px;border-radius:6px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+  .actions .on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .actions .buy{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .target{display:flex;gap:6px;align-items:center;font-size:.85rem}
+  .target input{width:80px;padding:6px;border:1px solid var(--line);border-radius:6px}
+  .hit{color:var(--accent);font-weight:700}
+  .empty{padding:40px;text-align:center;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:8px}
+  .total{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-top:16px;font-size:1.1rem}
+  #toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:10}
+  .toast{background:var(--ink);color:#fff;padding:12px 14px;border-radius:8px;max-width:320px;border-left:5px solid var(--tag)}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+  /* From Uiverse.io by dovatgabriel - https://uiverse.io/dovatgabriel/smooth-fish-45
+     MIT License, Copyright (c) dovatgabriel (Gabriel)
+     (classes renamed to gd-tile / gd-image / gd-title / gd-price so they cannot clash) */
+  .grid.tiles{grid-template-columns:repeat(auto-fill,minmax(12em,1fr));justify-items:center;gap:24px;font-size:16px}
+  .gd-tile{
+    position:relative;width:11.875em;height:16.5em;box-shadow:0px 1px 13px rgba(0,0,0,0.1);
+    cursor:pointer;transition:all 120ms;display:flex;align-items:center;justify-content:center;
+    background:#fff;padding:0.5em;padding-bottom:3.4em;
+  }
+  .gd-tile::after{
+    content:attr(data-label);padding-top:1.25em;padding-left:1.25em;position:absolute;left:0;bottom:-60px;
+    background:#00AC7C;color:#fff;height:2.5em;width:90%;transition:all 80ms;font-weight:600;
+    text-transform:uppercase;opacity:0;
+  }
+  .gd-tile .gd-title{
+    font-family:Arial,Helvetica,sans-serif;font-size:0.9em;position:absolute;left:0.625em;bottom:1.875em;
+    font-weight:400;color:#000;width:calc(100% - 1.25em);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .gd-tile .gd-price{
+    font-family:Impact,Haettenschweiler,'Arial Narrow Bold',sans-serif;font-size:0.9em;position:absolute;
+    left:0.625em;bottom:0.625em;color:#000;
+  }
+  .gd-price s{font-family:Arial,Helvetica,sans-serif;font-size:.8em;color:#777;margin-left:.5em}
+  .gd-tile:hover::after,.gd-tile:focus-visible::after{bottom:0;opacity:1}
+  .gd-tile:active{transform:scale(0.98)}
+  .gd-tile:active::after{content:"Added !";height:3.125em}
+  .gd-tile.in-cart{outline:2px solid #00AC7C}
+  .gd-tile.in-cart:active::after{content:"Removed"}
+  .gd-image{background:rgb(241,241,241);width:100%;height:100%;display:grid;place-items:center;position:relative;overflow:hidden}
+  .gd-image img{width:100%;height:100%;object-fit:cover}
+  .gd-tile-btns{position:absolute;top:.4em;right:.4em;display:flex;gap:.3em}
+  .gd-mini{width:2em;height:2em;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:var(--ink);
+    cursor:pointer;font-size:.9em;box-shadow:0 1px 4px rgba(0,0,0,.25);display:grid;place-items:center;text-decoration:none}
+  .gd-mini.on{background:var(--accent);color:#fff}
+
+  /* From Uiverse.io by eslam-hany - https://uiverse.io/eslam-hany/selfish-bobcat-73
+     MIT License, Copyright (c) eslam-hany (Eslam Hany)
+     (classes renamed to gd-book / gd-cover; the global "p" rule is scoped to .gd-book) */
+  .grid.books{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));justify-items:center;gap:32px}
+  .gd-book{
+    position:relative;border-radius:10px;width:220px;height:300px;background-color:whitesmoke;
+    box-shadow:1px 1px 12px #000;perspective:2000px;display:flex;align-items:center;justify-content:center;color:#000;
+  }
+  .gd-cover{
+    top:0;position:absolute;background-color:lightgray;width:100%;height:100%;border-radius:10px;cursor:pointer;
+    transition:all 0.5s;transform-origin:0;box-shadow:1px 1px 12px #000;display:flex;flex-direction:column;
+    gap:12px;align-items:center;justify-content:center;padding:12px;
+  }
+  .gd-cover img{width:100%;border-radius:6px}
+  @media (hover:hover){.gd-book:hover .gd-cover{transition:all 0.5s;transform:rotateY(-80deg)}}
+  .gd-book.open .gd-cover,.gd-book:focus-within .gd-cover{transition:all 0.5s;transform:rotateY(-80deg)}
+  .gd-book p{font-size:20px;font-weight:bolder;margin:0}
+  .gd-book-info{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;text-align:center;width:100%}
+  .gd-book-info p{font-size:18px}
+  .gd-cover p{font-size:18px;text-align:center}
+  @media (prefers-reduced-motion:reduce){.gd-cover,.gd-tile,.gd-tile::after{transition:none}}
+
+  /* Pip-Boy theme: From Uiverse.io by Gidarx - https://uiverse.io/Gidarx/moody-falcon-73
+     MIT License, Copyright (c) Gidarx (Gidarx)
+     (classes renamed with a pip- prefix; the frame, CRT screen, top bar and bottom bar now wrap the whole app) */
+  :root{--pip-green:#1aff40;--pip-glow:rgba(26,255,64,.6);--bg-dark:#020a02;
+    --bg:#050505;--ink:#1aff40;--muted:#14c92f;--card:#031203;--line:rgba(26,255,64,.35);
+    --accent:#1aff40;--tag:#1aff40;--danger:#ff5a4d}
+  ::selection{background:var(--pip-green);color:var(--bg-dark);text-shadow:none}
+  body{margin:0;background:#050505;color:var(--pip-green);font-family:"Courier New",Courier,monospace;
+    text-transform:uppercase;text-shadow:0 0 4px var(--pip-glow)}
+  input,select,button{font-family:inherit;text-transform:inherit}
+
+  .pip-wrap{display:flex;justify-content:center;padding:1rem;min-height:100vh;box-sizing:border-box}
+  .pip-chassis{position:relative;width:100%;max-width:1250px;box-sizing:border-box;padding:2.5rem;border-radius:2rem;
+    background-image:radial-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(135deg,#2b2b2b,#111,#222);
+    background-size:3px 3px,100% 100%;border:2px solid #444;
+    box-shadow:inset 0 0 20px #000,0 20px 40px rgba(0,0,0,.8),0 0 0 2px #333,0 5px 15px rgba(26,255,64,.1)}
+  .pip-screw{position:absolute;width:14px;height:14px;background:linear-gradient(45deg,#555,#111);border-radius:50%;
+    border:1px solid #000;box-shadow:inset 1px 1px 2px rgba(255,255,255,.2)}
+  .pip-screw::after{content:"";position:absolute;top:50%;left:50%;width:10px;height:2px;background:#000;
+    transform:translate(-50%,-50%) rotate(45deg)}
+  .pip-screw.tl{top:15px;left:15px}
+  .pip-screw.tr{top:15px;right:15px;transform:rotate(90deg)}
+  .pip-screw.bl{bottom:15px;left:15px;transform:rotate(180deg)}
+  .pip-screw.br{bottom:15px;right:15px;transform:rotate(270deg)}
+
+  .pip-crt{position:relative;overflow:hidden;background:var(--bg-dark);border-radius:1.5rem;border:8px solid #0a0a0a;
+    box-shadow:inset 0 0 60px #000,0 0 10px rgba(0,0,0,.8);height:calc(100vh - 7.5rem);min-height:520px;cursor:crosshair}
+  .pip-glass{position:absolute;inset:0;z-index:10;pointer-events:none;
+    background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.03) 0%,rgba(0,0,0,.4) 80%);
+    box-shadow:inset 0 0 50px rgba(0,0,0,.9)}
+  .pip-glass::after{content:"";position:absolute;top:0;left:0;width:100%;height:15%;pointer-events:none;z-index:11;
+    background:linear-gradient(to bottom,transparent,rgba(26,255,64,.1),transparent);animation:pipSweep 7s linear infinite}
+  .pip-scan{position:absolute;inset:0;z-index:9;pointer-events:none;
+    background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.25) 50%);background-size:100% 4px}
+  .pip-boot{height:100%;padding:1.5rem;box-sizing:border-box;display:flex;flex-direction:column;color:var(--pip-green);
+    text-shadow:0 0 4px var(--pip-glow);opacity:0;animation:pipOn 1.2s cubic-bezier(.23,1,.32,1) forwards}
+
+  .pip-line{flex-grow:1;margin:0 10px;height:2px;background:var(--pip-green);box-shadow:0 0 8px var(--pip-glow);opacity:.8}
+  .pip-top,.pip-bottom{display:flex;align-items:center;font-size:.9rem;font-weight:bold}
+  header.pip-top{background:none;color:inherit;padding:0;margin-bottom:1rem;justify-content:flex-start}
+  .pip-top h1{margin:0;font-size:.95rem;letter-spacing:1px}
+  .pip-stats{display:flex;gap:12px;white-space:nowrap}
+  .pip-bottom{margin-top:auto;padding-top:10px}
+  .pip-bottom nav{display:flex;align-items:center;width:100%;gap:0}
+  nav button{background:transparent;color:var(--pip-green);border:1px solid transparent;border-radius:0;padding:4px 10px;
+    font-weight:bold;cursor:crosshair;transition:all .2s}
+  nav button:hover{background:rgba(26,255,64,.15)}
+  nav button.active{background:var(--pip-green);color:var(--bg-dark);border-color:var(--pip-green);text-shadow:none;
+    box-shadow:0 0 10px var(--pip-glow)}
+  .pip-viz{display:flex;gap:3px;align-items:flex-end;height:15px;margin-left:10px}
+  .pip-viz i{width:4px;background:var(--pip-green);animation:pipEq 1s infinite alternate}
+  .pip-viz i:nth-child(1){animation-delay:.1s}.pip-viz i:nth-child(2){animation-delay:.3s}
+  .pip-viz i:nth-child(3){animation-delay:0s}.pip-viz i:nth-child(4){animation-delay:.4s}
+  .pip-hazard{position:relative;flex:none;width:30px;height:30px;margin-right:10px;border-radius:50%;
+    background:conic-gradient(var(--pip-green) 0 60deg,transparent 60deg 120deg,var(--pip-green) 120deg 180deg,
+      transparent 180deg 240deg,var(--pip-green) 240deg 300deg,transparent 300deg);
+    box-shadow:0 0 15px var(--pip-glow);animation:pipSpin 8s linear infinite}
+  .pip-hazard::before{content:"";position:absolute;inset:6px;background:var(--bg-dark);border-radius:50%}
+  .pip-hazard::after{content:"";position:absolute;inset:10px;background:var(--pip-green);border-radius:50%}
+  .flicker{animation:pipFlicker .15s infinite}
+  .pulse{animation:pipPulse 1.5s infinite ease-in-out}
+
+  .pip-boot main{flex:1;overflow-y:auto;max-width:none;margin:0;padding:6px 8px 12px 0;scrollbar-color:var(--pip-green) transparent}
+  .pip-boot main::-webkit-scrollbar{width:8px}
+  .pip-boot main::-webkit-scrollbar-thumb{background:var(--pip-green);box-shadow:0 0 8px var(--pip-glow)}
+  #view.glitch{animation:pipGlitch .4s ease-out}
+
+  .bar input,.bar select,.target input{background:#031203;color:var(--pip-green);border:1px solid var(--pip-green);
+    border-radius:0;text-shadow:inherit}
+  .bar input::placeholder{color:rgba(26,255,64,.55)}
+  select option{background:#031203;color:#1aff40}
+  .btn,.btn.alt,.btn.ghost{background:transparent;color:var(--pip-green);border:1px solid var(--pip-green);border-radius:0;cursor:crosshair}
+  .btn:hover{background:var(--pip-green);color:var(--bg-dark);text-shadow:none}
+  .card{background:#031203;border:1px solid var(--line);border-radius:0}
+  .card img,.gd-image img,.gd-cover img{filter:grayscale(1) sepia(1) hue-rotate(65deg) saturate(3.5) brightness(.85) contrast(1.1)}
+  .meta,.price s,.gd-price s{color:var(--muted)}
+  .off{background:var(--pip-green);color:var(--bg-dark);text-shadow:none;border-radius:0}
+  .actions button,.actions a{background:transparent;color:var(--pip-green);border:1px solid var(--line);border-radius:0;cursor:crosshair}
+  .actions button:hover,.actions a:hover{background:rgba(26,255,64,.15)}
+  .actions .on,.actions .buy{background:var(--pip-green);color:var(--bg-dark);border-color:var(--pip-green);text-shadow:none}
+  .empty,.total{background:#031203;border:1px dashed var(--line);border-radius:0;color:var(--pip-green)}
+  .total{border-style:solid}
+  .toast{background:var(--bg-dark);color:var(--pip-green);border:1px solid var(--pip-green);border-left-width:5px;
+    border-radius:0;box-shadow:0 0 12px var(--pip-glow)}
+
+  .gd-tile{background:#031203;box-shadow:0 0 0 1px var(--line),0 0 14px rgba(26,255,64,.12)}
+  .gd-tile::after{background:var(--pip-green);color:var(--bg-dark);text-shadow:none}
+  .gd-tile .gd-title,.gd-tile .gd-price{color:var(--pip-green);font-family:inherit;font-weight:bold}
+  .gd-tile.in-cart{outline-color:var(--pip-green)}
+  .gd-image{background:#021002}
+  .gd-mini{background:rgba(2,10,2,.9);color:var(--pip-green);border:1px solid var(--pip-green);box-shadow:none}
+  .gd-mini.on{background:var(--pip-green);color:var(--bg-dark);text-shadow:none}
+  .gd-book{background:#031203;color:var(--pip-green);border:1px solid var(--line);box-shadow:0 0 14px var(--pip-glow)}
+  .gd-cover{background:#052a0b;border:1px solid var(--pip-green);box-shadow:0 0 14px var(--pip-glow)}
+
+  .pip-radar-box{display:flex;flex-direction:column;align-items:center;gap:15px;padding:30px}
+  .pip-radar{position:relative;width:130px;height:130px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    overflow:hidden;background:rgba(26,255,64,.1);border:2px solid var(--pip-green);box-shadow:inset 0 0 20px var(--pip-glow)}
+  .pip-radar::before{content:"";position:absolute;inset:20px;background:rgba(26,255,64,.15);border-radius:50%;border:1px dashed rgba(26,255,64,.3)}
+  .pip-radar span{position:absolute;top:50%;left:50%;width:100%;height:100%;transform-origin:top left;z-index:2;
+    border-top:2px solid var(--pip-green);box-shadow:6px -100px 40px -30px var(--pip-green);animation:pipRotate 2s linear infinite}
+  .pip-blip{position:absolute;top:30px;left:85px;width:6px;height:6px;border-radius:50%;background:#fff;z-index:3;
+    box-shadow:0 0 10px #fff,0 0 20px var(--pip-green);animation:pipBlip 2s infinite}
+
+  @keyframes pipOn{0%{transform:scale(1,.005);opacity:0;filter:brightness(10)}30%{transform:scale(1,.005);opacity:1;filter:brightness(5)}
+    60%{transform:scale(1,1);filter:brightness(2)}100%{transform:scale(1,1);opacity:1;filter:brightness(1)}}
+  @keyframes pipGlitch{0%{opacity:0;filter:contrast(200%);transform:translateY(-2px);text-shadow:3px 0 rgba(255,0,0,.7),-3px 0 rgba(0,0,255,.7)}
+    20%{opacity:.8;text-shadow:-3px 0 rgba(255,0,0,.7),3px 0 rgba(0,0,255,.7)}
+    50%{opacity:.5;filter:contrast(150%) hue-rotate(20deg);transform:translateY(2px);text-shadow:2px 0 rgba(255,0,0,.7),-2px 0 rgba(0,0,255,.7)}
+    100%{opacity:1;filter:contrast(100%);transform:translateY(0);text-shadow:0 0 4px var(--pip-glow)}}
+  @keyframes pipSweep{0%{transform:translateY(-100%)}100%{transform:translateY(800%)}}
+  @keyframes pipRotate{to{transform:rotate(360deg)}}
+  @keyframes pipSpin{to{transform:rotate(360deg)}}
+  @keyframes pipBlip{0%,85%{opacity:0}90%{opacity:1;transform:scale(1.5)}100%{opacity:0}}
+  @keyframes pipEq{0%{height:3px}100%{height:15px}}
+  @keyframes pipFlicker{0%,100%{opacity:1}50%{opacity:.8}}
+  @keyframes pipPulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+  @media (max-width:700px){
+    .pip-wrap{padding:.4rem}
+    .pip-chassis{padding:1rem;border-radius:1rem}
+    .pip-screw,.pip-viz{display:none}
+    .pip-crt{border-width:4px;height:calc(100vh - 2.5rem);min-height:0}
+    .pip-boot{padding:.8rem}
+    .pip-top,.pip-bottom{font-size:.75rem}
+    nav button{padding:3px 5px}
+    .pip-line{margin:0 5px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .pip-boot{animation:none;opacity:1}
+    .pip-glass::after,.pip-hazard,.pip-viz i,.flicker,.pulse,.pip-radar span,.pip-blip,#view.glitch{animation:none}
+  }
+
+  /* Details + checkout window */
+  .pip-modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:12px}
+  .pip-modal[hidden]{display:none}
+  .pip-modal-box{background:var(--bg-dark);color:var(--pip-green);border:2px solid var(--pip-green);box-shadow:0 0 25px var(--pip-glow);
+    max-width:640px;width:100%;max-height:90vh;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:12px;
+    font-family:"Courier New",Courier,monospace;text-transform:uppercase;text-shadow:0 0 4px var(--pip-glow)}
+  .pip-modal-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .pip-modal-head h2,.pip-modal-box h3{margin:0;font-size:1.1rem}
+  .pip-modal-img{width:100%;max-height:260px;object-fit:cover;border:1px solid var(--line);
+    filter:grayscale(1) sepia(1) hue-rotate(65deg) saturate(3.5) brightness(.85) contrast(1.1)}
+  .pip-facts{margin:0;padding-left:18px}
+  .pip-desc,.pip-note{text-transform:none;line-height:1.5;margin:0}
+  .pip-note{font-size:.85rem;border:1px dashed var(--line);padding:8px}
+  .pip-modal a{color:var(--pip-green)}
+  a.btn{text-decoration:none;display:inline-block}
+  .pip-rows,.pip-hist{list-style:none;margin:0;padding:0}
+  .pip-hist li{padding:4px 0;border-bottom:1px dashed var(--line)}
+  .pip-row{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
+  .pip-row-btns{display:flex;gap:6px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<div class="pip-wrap">
+<div class="pip-chassis">
+  <i class="pip-screw tl"></i><i class="pip-screw tr"></i><i class="pip-screw bl"></i><i class="pip-screw br"></i>
+  <div class="pip-crt">
+    <div class="pip-glass"></div>
+    <div class="pip-scan"></div>
+    <div class="pip-boot">
+
+<header class="pip-top">
+  <div class="pip-hazard" aria-hidden="true"></div>
+  <h1 class="flicker" id="screenTitle">DEAL_FEED</h1>
+  <div class="pip-line"></div>
+  <div class="pip-stats" id="stats"></div>
+</header>
+
+<main>
+  <div class="bar" id="bar">
+    <input id="search" type="search" placeholder="Search a game, e.g. Hades" aria-label="Search games">
+    <select id="sort" aria-label="Sort deals">
+      <option value="Deal Rating">Best deals</option>
+      <option value="Savings">Biggest discount</option>
+      <option value="Price">Lowest price</option>
+      <option value="Metacritic">Top rated</option>
+    </select>
+    <select id="store" aria-label="Store filter"><option value="">All stores</option></select>
+    <button class="btn" id="goBtn">Search</button>
+    <button class="btn alt" id="notifBtn">Turn on price alerts</button>
+  </div>
+  <div id="view"></div>
+</main>
+
+<footer class="pip-bottom"><nav id="nav"></nav></footer>
+
+    </div>
+  </div>
+</div>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+<div id="modal" class="pip-modal" hidden role="dialog" aria-modal="true"><div class="pip-modal-box" id="modalBox"></div></div>
+
+<script>
+const API = "https://www.cheapshark.com/api/1.0";
+const KEYS = { fav:"gd_fav", wish:"gd_wish", cart:"gd_cart", bought:"gd_bought" };
+
+// ---------- storage ----------
+const load = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+let fav = load(KEYS.fav), wish = load(KEYS.wish), cart = load(KEYS.cart), bought = load(KEYS.bought);
+let deals = [], stores = {}, tab = "deals";
+
+const money = n => "$" + Number(n).toFixed(2);
+const has = (list, id) => list.some(g => g.gameID === id);
+
+// ---------- helpers ----------
+function toast(msg){
+  const t = document.createElement("div");
+  t.className = "toast"; t.textContent = msg;
+  document.getElementById("toasts").appendChild(t);
+  setTimeout(() => t.remove(), 9000);
+}
+function toItem(d){
+  return { gameID:d.gameID, title:d.title, thumb:d.thumb, price:+d.salePrice,
+           normal:+d.normalPrice, dealID:d.dealID, storeID:d.storeID,
+           steamAppID:d.steamAppID, rating:d.steamRatingText, ratingPct:d.steamRatingPercent,
+           ratingCount:d.steamRatingCount, meta:d.metacriticScore, released:d.releaseDate };
+}
+function toggle(list, key, item){
+  const i = list.findIndex(g => g.gameID === item.gameID);
+  if (i >= 0) list.splice(i, 1); else list.push(item);
+  save(key, list); render();
+}
+function toggleWish(item){
+  const i = wish.findIndex(g => g.gameID === item.gameID);
+  if (i >= 0) wish.splice(i, 1);
+  else wish.push({ ...item, target: +(item.price * 0.8).toFixed(2), alerted: null });
+  save(KEYS.wish, wish); render();
+}
+const buyUrl = id => `https://www.cheapshark.com/redirect?dealID=${id}`;
+
+// ---------- API ----------
+async function loadStores(){
+  try {
+    const list = await (await fetch(`${API}/stores`)).json();
+    const sel = document.getElementById("store");
+    list.filter(s => s.isActive).forEach(s => {
+      stores[s.storeID] = s.storeName;
+      sel.insertAdjacentHTML("beforeend", `<option value="${s.storeID}">${s.storeName}</option>`);
+    });
+  } catch { toast("Could not load store list."); }
+}
+async function loadDeals(){
+  const v = document.getElementById("view");
+  v.innerHTML = '<div class="pip-radar-box"><div class="pip-radar"><span></span><div class="pip-blip"></div></div><div class="flicker">Searching satellite...</div></div>';
+  const p = new URLSearchParams({
+    pageSize: 24,
+    sortBy: document.getElementById("sort").value,
+    title: document.getElementById("search").value.trim(),
+    storeID: document.getElementById("store").value
+  });
+  for (const [k, val] of [...p]) if (!val) p.delete(k);
+  try {
+    deals = await (await fetch(`${API}/deals?${p}`)).json();
+  } catch { deals = []; toast("Could not reach CheapShark. Check your internet."); }
+  render();
+}
+
+// ---------- price-drop alerts ----------
+async function checkPrices(){
+  if (!wish.length) return;
+  const ids = wish.map(g => g.gameID).slice(0, 25).join(",");
+  try {
+    const data = await (await fetch(`${API}/games?ids=${ids}`)).json();
+    let changed = false;
+    wish.forEach(g => {
+      const info = data[g.gameID];
+      if (!info || !info.deals?.length) return;
+      const best = info.deals.reduce((a, b) => +a.price < +b.price ? a : b);
+      g.price = +best.price; g.dealID = best.dealID; g.storeID = best.storeID;
+      changed = true;
+      if (g.price <= g.target && g.alerted !== g.price){
+        g.alerted = g.price;
+        const msg = `${g.title} dropped to ${money(g.price)} (your target ${money(g.target)})`;
+        toast(msg);
+        if ("Notification" in window && Notification.permission === "granted")
+          new Notification("Price drop!", { body: msg, icon: g.thumb });
+      }
+    });
+    if (changed){ save(KEYS.wish, wish); if (tab === "wish") render(); }
+  } catch {}
+}
+
+// ---------- details + checkout window ----------
+const descCache = {};
+let modalView = null; // a function that returns the window's HTML, or null when closed
+function paintModal(){
+  const m = document.getElementById("modal");
+  if (!modalView){ m.hidden = true; return; }
+  m.hidden = false;
+  document.getElementById("modalBox").innerHTML = modalView();
+}
+function closeModal(){ modalView = null; paintModal(); }
+
+// Description comes from Wikipedia (free, no key). It may not exist for every game.
+async function getDescription(title){
+  if (descCache[title]) return descCache[title];
+  let res = { text: "No description found for this game.", url: "" };
+  try {
+    const clean = title.replace(/\(.*?\)/g, "").replace(/\s+-\s+.*$/, "").trim();
+    const key = clean.toLowerCase().split(/\s+/).filter(w => w.length > 3)[0] || clean.toLowerCase();
+    const s = await (await fetch("https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&origin=*&srsearch=" +
+      encodeURIComponent(clean + " video game"))).json();
+    const hit = s.query.search[0];
+    if (hit && hit.title.toLowerCase().includes(key)){
+      const p = await (await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(hit.title))).json();
+      if (p.extract) res = { text: p.extract, url: (p.content_urls && p.content_urls.desktop && p.content_urls.desktop.page) || "" };
+    }
+  } catch {}
+  descCache[title] = res;
+  return res;
+}
+function openDetails(g){
+  modalView = () => detailHTML(g);
+  paintModal();
+  getDescription(g.title).then(() => { if (modalView) paintModal(); });
+}
+function detailHTML(g){
+  const d = descCache[g.title];
+  const hasSteam = g.steamAppID && g.steamAppID !== "0";
+  const img = hasSteam ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.steamAppID}/header.jpg` : g.thumb;
+  const off = g.normal > g.price ? Math.round((1 - g.price / g.normal) * 100) : 0;
+  const facts = [`Store: ${esc(stores[g.storeID] || "Store " + g.storeID)}`];
+  if (g.rating && g.rating !== "null") facts.push(`Steam reviews: ${esc(g.rating)} (${esc(g.ratingPct)}% of ${Number(g.ratingCount).toLocaleString()})`);
+  if (+g.meta) facts.push(`Metacritic: ${esc(g.meta)}`);
+  if (+g.released) facts.push(`Released: ${new Date(g.released * 1000).toLocaleDateString()}`);
+  const isFav = has(fav, g.gameID), isWish = has(wish, g.gameID), inCart = has(cart, g.gameID);
+  return `
+    <div class="pip-modal-head"><h2>${esc(g.title)}</h2><button class="btn" data-act="close">Close</button></div>
+    <img class="pip-modal-img" src="${img}" alt="" onerror="this.onerror=null;this.src='${g.thumb}'">
+    <div class="price"><b>${money(g.price)}</b>${off ? `<s>${money(g.normal)}</s><span class="off">-${off}%</span>` : ""}</div>
+    <ul class="pip-facts">${facts.map(f => `<li>${f}</li>`).join("")}</ul>
+    <p class="pip-desc">${d ? esc(d.text) : "Loading description..."}</p>
+    ${d && d.url ? `<a href="${d.url}" target="_blank" rel="noopener">Read more on Wikipedia</a>` : ""}
+    ${hasSteam ? `<a href="https://store.steampowered.com/app/${g.steamAppID}" target="_blank" rel="noopener">Steam store page</a>` : ""}
+    <div class="actions">
+      <button class="${isFav ? "on" : ""}" data-act="fav" data-id="${g.gameID}">${isFav ? "Favourited" : "Favourite"}</button>
+      <button class="${isWish ? "on" : ""}" data-act="wish" data-id="${g.gameID}">${isWish ? "On wishlist" : "Wishlist"}</button>
+      <button class="${inCart ? "on" : ""}" data-act="cart" data-id="${g.gameID}">${inCart ? "In cart" : "Add to cart"}</button>
+      <a class="buy" href="${buyUrl(g.dealID)}" target="_blank" rel="noopener">View deal</a>
+    </div>`;
+}
+
+// Checkout: the payment itself happens on the store's own page
+function openCheckout(){ modalView = checkoutHTML; paintModal(); }
+function checkoutHTML(){
+  const total = cart.reduce((s, g) => s + g.price, 0);
+  const rows = cart.length ? cart.map(g => `
+    <li class="pip-row">
+      <span>${esc(g.title)}<br><small>${esc(stores[g.storeID] || "Store " + g.storeID)} - ${money(g.price)}</small></span>
+      <span class="pip-row-btns">
+        <a class="btn" href="${buyUrl(g.dealID)}" target="_blank" rel="noopener">Pay on store</a>
+        <button class="btn" data-act="bought" data-id="${g.gameID}">I bought it</button>
+      </span>
+    </li>`).join("") : "<li class='pip-row'>Your cart is empty.</li>";
+  const hist = bought.length ? bought.slice().reverse().map(g =>
+    `<li>${esc(g.title)} - ${money(g.price)} - ${new Date(g.boughtAt).toLocaleDateString()}</li>`).join("") : "<li>Nothing yet.</li>";
+  return `
+    <div class="pip-modal-head"><h2>Checkout</h2><button class="btn" data-act="close">Close</button></div>
+    <p class="pip-note">You pay on each store's own secure page (Steam, Epic, GOG and others). This app never sees your card or UPI details.
+      After paying, press "I bought it" to move the game to your order history.</p>
+    <ul class="pip-rows">${rows}</ul>
+    <div class="total"><span>Total: <b>${money(total)}</b></span></div>
+    <h3>Order history</h3>
+    <ul class="pip-hist">${hist}</ul>`;
+}
+function markBought(g){
+  bought.push({ gameID:g.gameID, title:g.title, price:g.price, storeID:g.storeID, boughtAt:Date.now() });
+  cart = cart.filter(x => x.gameID !== g.gameID);
+  wish = wish.filter(x => x.gameID !== g.gameID);
+  save(KEYS.bought, bought); save(KEYS.cart, cart); save(KEYS.wish, wish);
+  render();
+}
+
+// ---------- rendering ----------
+function card(g, opts = {}){
+  const isFav = has(fav, g.gameID), isWish = has(wish, g.gameID), inCart = has(cart, g.gameID);
+  const off = g.normal > g.price ? Math.round((1 - g.price / g.normal) * 100) : 0;
+  const w = wish.find(x => x.gameID === g.gameID);
+  return `
+  <article class="card">
+    <img src="${g.thumb}" alt="" loading="lazy">
+    <div class="body">
+      <div class="title">${g.title}</div>
+      <div class="meta">${stores[g.storeID] || "Store " + g.storeID}</div>
+      <div class="price"><b>${money(g.price)}</b>${off ? `<s>${money(g.normal)}</s><span class="off">-${off}%</span>` : ""}</div>
+      ${opts.target && w ? `
+        <div class="target">Alert me at or below $
+          <input type="number" min="0" step="0.5" value="${w.target}" data-target="${g.gameID}" aria-label="Target price">
+        </div>
+        ${w.price <= w.target ? '<div class="hit">Target reached. Buy now!</div>' : ""}` : ""}
+      <div class="actions">
+        <button data-act="info" data-id="${g.gameID}">Details</button>
+        <button class="${isFav ? "on" : ""}" data-act="fav" data-id="${g.gameID}">${isFav ? "Favourited" : "Favourite"}</button>
+        <button class="${isWish ? "on" : ""}" data-act="wish" data-id="${g.gameID}">${isWish ? "On wishlist" : "Wishlist"}</button>
+        <button class="${inCart ? "on" : ""}" data-act="cart" data-id="${g.gameID}">${inCart ? "In cart" : "Add to cart"}</button>
+        <a class="buy" href="${buyUrl(g.dealID)}" target="_blank" rel="noopener">View deal</a>
+      </div>
+    </div>
+  </article>`;
+}
+
+// From Uiverse.io by dovatgabriel - https://uiverse.io/dovatgabriel/smooth-fish-45
+// MIT License, Copyright (c) dovatgabriel (Gabriel)
+// From Uiverse.io by eslam-hany - https://uiverse.io/eslam-hany/selfish-bobcat-73
+// MIT License, Copyright (c) eslam-hany (Eslam Hany)
+const openBooks = new Set(); // favourites whose cover is open (tap or click to toggle)
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+
+// Deals tab: hover shows an "Add to Cart" bar, click adds or removes from cart
+function tile(g){
+  const isFav = has(fav, g.gameID), isWish = has(wish, g.gameID), inCart = has(cart, g.gameID);
+  const off = g.normal > g.price;
+  return `
+  <div class="gd-tile${inCart ? " in-cart" : ""}" tabindex="0" data-act="cart" data-id="${g.gameID}"
+       data-label="${inCart ? "In cart" : "Add to Cart"}"
+       aria-label="${esc(g.title)}, ${money(g.price)}. ${inCart ? "Remove from cart" : "Add to cart"}">
+    <div class="gd-image">
+      <img src="${g.thumb}" alt="" loading="lazy">
+      <div class="gd-tile-btns">
+        <button class="gd-mini" data-act="info" data-id="${g.gameID}" aria-label="Details">i</button>
+        <button class="gd-mini${isFav ? " on" : ""}" data-act="fav" data-id="${g.gameID}" aria-pressed="${isFav}" aria-label="Favourite">&#9829;</button>
+        <button class="gd-mini${isWish ? " on" : ""}" data-act="wish" data-id="${g.gameID}" aria-pressed="${isWish}" aria-label="Wishlist">&#9733;</button>
+        <a class="gd-mini" href="${buyUrl(g.dealID)}" target="_blank" rel="noopener" aria-label="View deal">&#8599;</a>
+      </div>
+    </div>
+    <span class="gd-title">${esc(g.title)}</span>
+    <span class="gd-price">${money(g.price)}${off ? `<s>${money(g.normal)}</s>` : ""}</span>
+  </div>`;
+}
+
+// Favourites tab: the cover swings open on hover to show actions
+function book(g){
+  const isWish = has(wish, g.gameID), inCart = has(cart, g.gameID);
+  return `
+  <div class="gd-book${openBooks.has(g.gameID) ? " open" : ""}" data-book="${g.gameID}">
+    <div class="gd-book-info">
+      <p>${esc(g.title)}</p>
+      <p>${money(g.price)}</p>
+      <div class="actions">
+        <button data-act="info" data-id="${g.gameID}">Details</button>
+        <button data-act="fav" data-id="${g.gameID}">Remove</button>
+        <button class="${isWish ? "on" : ""}" data-act="wish" data-id="${g.gameID}">${isWish ? "On wishlist" : "Wishlist"}</button>
+        <button class="${inCart ? "on" : ""}" data-act="cart" data-id="${g.gameID}">${inCart ? "In cart" : "Add to cart"}</button>
+        <a class="buy" href="${buyUrl(g.dealID)}" target="_blank" rel="noopener">View deal</a>
+      </div>
+    </div>
+    <div class="gd-cover">
+      <img src="${g.thumb}" alt="">
+      <p>${esc(g.title)}</p>
+    </div>
+  </div>`;
+}
+
+function render(){
+  paintModal();
+  document.getElementById("nav").innerHTML = [
+    ["deals","Deals"], ["wish","Wish",wish.length], ["fav","Fav",fav.length], ["cart","Cart",cart.length]
+  ].map(([id, label, n]) =>
+    `<button class="${tab === id ? "active" : ""}" data-tab="${id}">${label}${n !== undefined ? `<span class="count">${n}</span>` : ""}</button>`
+  ).join('<div class="pip-line"></div>') + '<div class="pip-line"></div><div class="pip-viz" aria-hidden="true"><i></i><i></i><i></i><i></i></div>';
+  const titles = { deals:"DEAL_FEED", wish:"WISHLIST", fav:"FAVOURITES", cart:"CART" };
+  document.getElementById("screenTitle").textContent = titles[tab];
+  document.getElementById("stats").innerHTML =
+    `<span>WISH <b>${wish.length}</b></span><span>CART <b>${money(cart.reduce((s, g) => s + g.price, 0))}</b></span><span class="pulse">&#9889;</span>`;
+  document.getElementById("bar").style.display = tab === "deals" ? "flex" : "none";
+
+  const v = document.getElementById("view");
+  const lists = { deals: deals.map(toItem), wish, fav, cart };
+  const empty = {
+    deals: "No deals found. Try another search.",
+    wish: "Your wishlist is empty. Press Wishlist on any game to track its price.",
+    fav: "No favourites yet. Press Favourite on games you like.",
+    cart: "Your cart is empty."
+  };
+  const items = lists[tab];
+  if (!items.length){ v.innerHTML = `<div class="empty">${empty[tab]}</div>`; return; }
+
+  const make = tab === "deals" ? tile : tab === "fav" ? book : g => card(g, { target: tab === "wish" });
+  const cls = tab === "deals" ? "grid tiles" : tab === "fav" ? "grid books" : "grid";
+  let html = `<div class="${cls}">${items.map(g => make(g)).join("")}</div>`;
+  if (tab === "cart"){
+    const total = cart.reduce((s, g) => s + g.price, 0);
+    html += `<div class="total"><span>Total (${cart.length} games): <b>${money(total)}</b></span>
+      <span class="pip-row-btns"><button class="btn" data-act="checkout">Checkout</button><button class="btn ghost" id="openAll">Open all store pages</button></span></div>`;
+  }
+  v.innerHTML = html;
+}
+
+// ---------- events ----------
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && modalView) closeModal();
+  if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("gd-tile")){
+    e.preventDefault(); e.target.click();
+  }
+});
+document.addEventListener("click", e => {
+  if (e.target.id === "modal"){ closeModal(); return; } // click outside the window
+  if (e.target.closest("a")) return; // "View deal" links just open the store page
+  const bk = e.target.closest(".gd-book");
+  if (bk && !e.target.closest("button")){ // tap or click the book to open or close it
+    const id = bk.dataset.book;
+    if (openBooks.has(id)) openBooks.delete(id); else openBooks.add(id);
+    bk.classList.toggle("open");
+    return;
+  }
+  const t = e.target.closest("[data-tab],[data-act],#goBtn,#notifBtn,#openAll");
+  if (!t) return;
+  if (t.dataset.tab){
+    tab = t.dataset.tab; render();
+    const v = document.getElementById("view");
+    v.classList.remove("glitch"); void v.offsetWidth; v.classList.add("glitch");
+    return;
+  }
+  if (t.id === "goBtn"){ loadDeals(); return; }
+  if (t.id === "openAll"){ cart.forEach(g => window.open(buyUrl(g.dealID), "_blank")); return; }
+  if (t.id === "notifBtn"){
+    if (!("Notification" in window)) return toast("This browser does not support notifications.");
+    Notification.requestPermission().then(p => toast(p === "granted"
+      ? "Price alerts are on. Keep this tab open to get them." : "Alerts blocked. You will still see in-page alerts."));
+    return;
+  }
+  if (t.dataset.act === "close"){ closeModal(); return; }
+  if (t.dataset.act === "checkout"){ openCheckout(); return; }
+  const id = t.dataset.id;
+  const all = [...deals.map(toItem), ...wish, ...fav, ...cart];
+  const item = all.find(g => g.gameID === id);
+  if (!item) return;
+  if (t.dataset.act === "fav") toggle(fav, KEYS.fav, item);
+  if (t.dataset.act === "cart") toggle(cart, KEYS.cart, item);
+  if (t.dataset.act === "wish") toggleWish(item);
+  if (t.dataset.act === "info") openDetails(item);
+  if (t.dataset.act === "bought") markBought(item);
+});
+document.addEventListener("change", e => {
+  if (e.target.dataset.target){
+    const g = wish.find(x => x.gameID === e.target.dataset.target);
+    if (g){ g.target = +e.target.value; g.alerted = null; save(KEYS.wish, wish); render(); checkPrices(); }
+  }
+});
+document.getElementById("search").addEventListener("keydown", e => { if (e.key === "Enter") loadDeals(); });
+document.getElementById("sort").addEventListener("change", loadDeals);
+document.getElementById("store").addEventListener("change", loadDeals);
+
+// ---------- start ----------
+(async function init(){
+  render();
+  await loadStores();
+  await loadDeals();
+  checkPrices();
+  setInterval(checkPrices, 5 * 60 * 1000); // every 5 minutes while the tab is open
+})();
+</script>
+</body>
+</html>
